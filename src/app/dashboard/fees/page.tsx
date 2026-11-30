@@ -1,8 +1,9 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
-import { formatCurrency } from '@/lib/utils'
+import { formatCurrency, formatDate } from '@/lib/utils'
 import { downloadCSV, generateAndPrintPDF } from '@/lib/reportExport'
+import { openReceiptsPrintWindow, PrintableReceiptItem, convertAmountToWords as convertToWords } from '@/lib/feeReceiptUtils'
 
 interface Student {
     id: string
@@ -29,38 +30,7 @@ interface DepositModal {
     processing: boolean
 }
 
-// ─── Number to Words (Indian) ─────────────────────────────────────────────────
-function convertToWords(amount: number): string {
-    const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
-        'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen',
-        'Seventeen', 'Eighteen', 'Nineteen']
-    const tensArr = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety']
-    function chunk(n: number): string {
-        if (n === 0) return ''
-        if (n < 20) return ones[n] + ' '
-        if (n < 100) return tensArr[Math.floor(n / 10)] + (n % 10 ? ' ' + ones[n % 10] : '') + ' '
-        return ones[Math.floor(n / 100)] + ' Hundred ' + chunk(n % 100)
-    }
-    const rupees = Math.floor(amount)
-    const paise = Math.round((amount - rupees) * 100)
-    let words = ''
-    if (rupees === 0) words = 'Zero'
-    else {
-        const cr = Math.floor(rupees / 10000000)
-        const lk = Math.floor((rupees % 10000000) / 100000)
-        const th = Math.floor((rupees % 100000) / 1000)
-        const rest = rupees % 1000
-        if (cr) words += chunk(cr) + 'Crore '
-        if (lk) words += chunk(lk) + 'Lakh '
-        if (th) words += chunk(th) + 'Thousand '
-        if (rest) words += chunk(rest)
-    }
-    words = 'Rupees ' + words.trim()
-    if (paise > 0) words += ` and ${chunk(paise).trim()} Paise`
-    return words + ' Only'
-}
-
-// ─── PDF Receipt Generator ────────────────────────────────────────────────────
+// ─── PDF Receipt Generator (Upper: Office Copy, Lower: Parent Copy) ───────────
 function generateReceiptPDF(opts: {
     receipt: any
     student: Student
@@ -68,148 +38,8 @@ function generateReceiptPDF(opts: {
     installmentLabel: string
     win?: Window | null
 }) {
-    const { receipt, student, tenant, installmentLabel, win: providedWin } = opts
-    const schoolName = tenant?.name || 'School'
-    const schoolAddress = tenant?.address || ''
-    const schoolPhone = tenant?.phone || ''
-    const schoolEmail = tenant?.email || ''
-    const logoUrl = tenant?.logo || ''
-    const directorSign = tenant?.directorSign || ''
-    const schoolCode = tenant?.schoolCode || ''
-
-    const depositDate = receipt.createdAt
-        ? new Date(receipt.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' })
-        : new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' })
-
-    const paidAmount = parseFloat(receipt.amount || 0)
-    const modeLabels: Record<string, string> = {
-        CASH: 'Cash', UPI: 'UPI', BANK_TRANSFER: 'Bank Transfer',
-        CHEQUE: 'Cheque', CARD: 'Card', ONLINE: 'Online',
-    }
-    const modeLabel = modeLabels[receipt.mode] || receipt.mode || 'Cash'
-    const amtWords = convertToWords(paidAmount)
-
-    const html = `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8"/>
-<title>Fee Receipt – ${receipt.receiptNo || 'N/A'}</title>
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'Inter',sans-serif;background:#f0f4f8;display:flex;justify-content:center;padding:20px}
-.page{width:210mm;background:#fff;box-shadow:0 4px 32px rgba(0,0,0,0.12);border-radius:8px;overflow:hidden}
-.header{background:linear-gradient(135deg,#1a3c5e 0%,#0f2540 100%);color:#fff;padding:24px 32px;display:flex;align-items:center;gap:20px}
-.logo-box{width:68px;height:68px;border-radius:12px;background:rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;font-size:36px;flex-shrink:0;overflow:hidden}
-.logo-box img{width:100%;height:100%;object-fit:cover}
-.school-info{flex:1}
-.school-name{font-size:19px;font-weight:800;letter-spacing:.5px;line-height:1.2}
-.school-sub{font-size:11px;color:rgba(255,255,255,.72);margin-top:5px;line-height:1.6}
-.rec-badge{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);border-radius:12px;padding:12px 18px;text-align:center;flex-shrink:0}
-.rec-badge-lbl{font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:rgba(255,255,255,.65)}
-.rec-badge-no{font-size:17px;font-weight:800;color:#fbbf24;margin-top:3px}
-.rec-badge-dt{font-size:10px;color:rgba(255,255,255,.7);margin-top:2px}
-.title-band{background:#fbbf24;text-align:center;padding:6px;font-size:11px;font-weight:800;letter-spacing:3px;text-transform:uppercase;color:#1a3c5e}
-.body{padding:24px 32px}
-.stu-grid{display:grid;grid-template-columns:1fr 1fr;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;margin-bottom:20px}
-.stu-cell{padding:10px 16px;border-bottom:1px solid #e2e8f0}
-.stu-cell:nth-child(odd){border-right:1px solid #e2e8f0;background:#f8fafc}
-.stu-cell:last-child,.stu-cell:nth-last-child(2){border-bottom:none}
-.lbl{font-size:9px;text-transform:uppercase;letter-spacing:1px;color:#64748b;font-weight:700;margin-bottom:2px}
-.val{font-size:13px;font-weight:600;color:#0f172a}
-table.fee{width:100%;border-collapse:collapse;margin-bottom:18px}
-table.fee thead tr{background:#1a3c5e;color:#fff}
-table.fee th{padding:10px 14px;font-size:11px;text-align:left;font-weight:700;letter-spacing:.4px}
-table.fee th:last-child{text-align:right}
-table.fee tbody tr:nth-child(even){background:#f8fafc}
-table.fee td{padding:10px 14px;font-size:13px;border-bottom:1px solid #e2e8f0}
-table.fee td:last-child{text-align:right;font-weight:700}
-table.fee tfoot tr{background:#ecfdf5}
-table.fee tfoot td{padding:12px 14px;font-weight:800;font-size:14px;border-top:2px solid #10b981}
-table.fee tfoot td:last-child{color:#059669;text-align:right}
-.words{background:#fffbeb;border:1px dashed #f59e0b;border-radius:8px;padding:10px 16px;margin-bottom:20px;font-size:12px;color:#78350f}
-.words strong{font-weight:700}
-.footer{display:flex;justify-content:space-between;align-items:flex-end;margin-top:32px;padding-top:16px;border-top:1px solid #e2e8f0;position:relative}
-.note{font-size:10px;color:#64748b;max-width:260px;line-height:1.6}
-.sig{text-align:center;min-width:180px}
-.sig-line{width:180px;height:55px;border-bottom:1.5px solid #0f172a;margin-bottom:5px;display:flex;align-items:flex-end;justify-content:center}
-.sig-line img{max-height:52px;max-width:160px;object-fit:contain}
-.sig-lbl{font-size:10px;font-weight:800;color:#0f172a;text-transform:uppercase;letter-spacing:.4px}
-.sig-sub{font-size:9px;color:#64748b;margin-top:1px}
-.stamp{position:absolute;top:-10px;right:0;border:3px solid #10b981;border-radius:8px;padding:4px 14px;font-size:20px;font-weight:900;color:#10b981;transform:rotate(-8deg);letter-spacing:3px;opacity:.85}
-@media print{body{background:#fff;padding:0}.page{width:100%;box-shadow:none}@page{margin:0;size:A5 landscape}}
-</style>
-</head>
-<body>
-<div class="page">
-  <div class="header">
-    <div class="logo-box">
-      ${logoUrl ? `<img src="${logoUrl}" alt="Logo" onerror="this.parentElement.textContent='🏫'"/>` : '🏫'}
-    </div>
-    <div class="school-info">
-      <div class="school-name">${schoolName.toUpperCase()}</div>
-      <div class="school-sub">
-        ${schoolAddress ? `📍 ${schoolAddress}<br/>` : ''}
-        ${schoolPhone ? `📞 ${schoolPhone}` : ''}${schoolPhone && schoolEmail ? ' &nbsp;|&nbsp; ' : ''}${schoolEmail ? `✉ ${schoolEmail}` : ''}
-        ${schoolCode ? `<br/>School Code: ${schoolCode}` : ''}
-      </div>
-    </div>
-    <div class="rec-badge">
-      <div class="rec-badge-lbl">Receipt No.</div>
-      <div class="rec-badge-no">${receipt.receiptNo || 'N/A'}</div>
-      <div class="rec-badge-dt">${depositDate}</div>
-    </div>
-  </div>
-  <div class="title-band">✦ &nbsp; Fee Payment Receipt &nbsp; ✦</div>
-  <div class="body">
-    <div class="stu-grid">
-      <div class="stu-cell"><div class="lbl">Scholar No.</div><div class="val" style="color:#1a3c5e;font-weight:700;">${student.scholarNo || student.studentId || '—'}</div></div>
-      <div class="stu-cell"><div class="lbl">Student Name</div><div class="val">${student.fullName}</div></div>
-      <div class="stu-cell"><div class="lbl">Father's Name</div><div class="val">${student.fatherName || '—'}</div></div>
-      <div class="stu-cell"><div class="lbl">Class / Course</div><div class="val">${student.courseName}</div></div>
-      <div class="stu-cell"><div class="lbl">Contact</div><div class="val">${student.parentPhone || student.phone || '—'}</div></div>
-      <div class="stu-cell"><div class="lbl">Payment Mode</div><div class="val">${modeLabel}</div></div>
-    </div>
-    <table class="fee">
-      <thead><tr><th>#</th><th>Description</th><th>Type</th><th>Date</th><th>Amount (₹)</th></tr></thead>
-      <tbody>
-        <tr><td>1</td><td>${installmentLabel}</td><td>Fee Deposit</td><td>${depositDate}</td><td>₹${paidAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td></tr>
-      </tbody>
-      <tfoot><tr><td colspan="4">Total Amount Received</td><td>₹${paidAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td></tr></tfoot>
-    </table>
-    <div class="words"><strong>Amount in Words:</strong> ${amtWords}</div>
-    <div class="footer">
-      <span class="stamp">PAID</span>
-      <div class="note">
-        <strong>Note:</strong><br/>
-        • This is a computer-generated receipt.<br/>
-        • Please retain this receipt for your records.<br/>
-        • Valid without physical stamp if system-generated.
-      </div>
-      <div class="sig">
-        <div class="sig-line">
-          ${directorSign ? `<img src="${directorSign}" alt="Signature"/>` : ''}
-        </div>
-        <div class="sig-lbl">Auth. Signatory</div>
-        <div class="sig-sub">${schoolName}</div>
-      </div>
-    </div>
-  </div>
-</div>
-<script>window.onload=function(){window.print()}</script>
-</body>
-</html>`
-    if (providedWin) {
-        providedWin.document.open()
-        providedWin.document.write(html)
-        providedWin.document.close()
-    } else {
-        const win = window.open('', '_blank', 'width=960,height=680')
-        if (!win) { alert('Please allow popups for this site to download receipts.'); return }
-        win.document.open()
-        win.document.write(html)
-        win.document.close()
-    }
+    const { receipt, student, tenant, installmentLabel, win } = opts
+    openReceiptsPrintWindow([{ receipt, student, installmentLabel }], tenant, win)
 }
 
 // ─── Main Page Component ──────────────────────────────────────────────────────
@@ -226,6 +56,59 @@ export default function FeesPage() {
     const [studentFees, setStudentFees] = useState<any[]>([])
     const [feesLoading, setFeesLoading] = useState(false)
     const [paymentMode, setPaymentMode] = useState('CASH')
+
+    // Bulk Till-Date Receipts Modal
+    const todayStr = new Date().toLocaleDateString('en-CA') // YYYY-MM-DD
+    const [bulkModalOpen, setBulkModalOpen] = useState(false)
+    const [bulkFromDate, setBulkFromDate] = useState('')
+    const [bulkTillDate, setBulkTillDate] = useState(todayStr)
+    const [bulkReceipts, setBulkReceipts] = useState<any[]>([])
+    const [bulkLoading, setBulkLoading] = useState(false)
+
+    const fetchBulkReceipts = async (fromDate: string, tillDate: string) => {
+        if (!token) return
+        setBulkLoading(true)
+        try {
+            const params = new URLSearchParams({ order: 'asc' })
+            if (fromDate) params.set('from', fromDate)
+            if (tillDate) params.set('to', tillDate)
+            const res = await fetch(`/api/payments?${params.toString()}`, { headers: { Authorization: `Bearer ${token}` } })
+            const data = await res.json()
+            if (data.success) setBulkReceipts(data.data || [])
+        } catch (err) {
+            console.error('Fetch bulk receipts error:', err)
+        }
+        setBulkLoading(false)
+    }
+
+    const openBulkReceiptsModal = () => {
+        setBulkModalOpen(true)
+        fetchBulkReceipts(bulkFromDate, bulkTillDate)
+    }
+
+    const handlePrintAllBulkReceipts = () => {
+        const items: PrintableReceiptItem[] = bulkReceipts.map((p: any) => ({
+            receipt: {
+                id: p.id,
+                receiptNo: p.receiptNo,
+                amount: p.amount,
+                mode: p.mode,
+                notes: p.notes,
+                createdAt: p.createdAt,
+            },
+            student: {
+                fullName: p.student?.fullName || p.studentName || 'Student',
+                scholarNo: p.student?.scholarNo,
+                studentId: p.student?.studentId,
+                fatherName: p.student?.fatherName,
+                courseName: p.student?.course?.name || p.studentCourse || '—',
+                phone: p.student?.phone,
+                parentPhone: p.student?.parentPhone,
+            },
+            installmentLabel: p.fee?.notes || p.notes || 'School Tuition / Fee Deposit',
+        }))
+        openReceiptsPrintWindow(items, tenant)
+    }
 
     // Deposit Modal
     const [depositModal, setDepositModal] = useState<DepositModal>({
@@ -404,7 +287,14 @@ export default function FeesPage() {
                     <h1 className="page-title">💰 Fee Management</h1>
                     <p className="page-subtitle">Track and manage student fees</p>
                 </div>
-                <div style={{ display: 'flex', gap: '10px' }}>
+                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                    <button
+                        onClick={openBulkReceiptsModal}
+                        className="btn btn-primary"
+                        style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', padding: '9px 14px', background: 'linear-gradient(135deg, #6366f1, #4f46e5)' }}
+                    >
+                        <span>🧾</span> Print All Receipts (Till Date)
+                    </button>
                     <button onClick={handleExportCSV} className="btn btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', padding: '9px 14px' }}>
                         <span>⬇️</span> Download CSV
                     </button>
@@ -970,6 +860,124 @@ export default function FeesPage() {
                                         : <>💳 Deposit &amp; Generate Receipt</>}
                                 </button>
                             </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* ═══ BULK FEE RECEIPTS PRINT / PDF MODAL (TILL DATE) ═══ */}
+            {bulkModalOpen && (
+                <div className="modal-overlay" onClick={() => setBulkModalOpen(false)}>
+                    <div className="modal-content" style={{ maxWidth: '820px', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }} onClick={e => e.stopPropagation()}>
+                        <div className="modal-header">
+                            <div>
+                                <h2 style={{ fontSize: '18px', fontWeight: '800', margin: 0 }}>🧾 Print All Fee Receipts (Till Date)</h2>
+                                <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                                    Each receipt prints one by one on A4: Upper Half = Office Copy, Lower Half = Parent Copy
+                                </p>
+                            </div>
+                            <button className="close-btn" onClick={() => setBulkModalOpen(false)}>✕</button>
+                        </div>
+
+                        <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '14px', overflowY: 'auto' }}>
+                            {/* Calendar Date Selection */}
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', alignItems: 'end', background: 'var(--surface-2)', padding: '14px', borderRadius: '12px', border: '1px solid var(--border)' }}>
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: 'var(--text-muted)', marginBottom: '4px' }}>
+                                        From Date (Optional — blank = All)
+                                    </label>
+                                    <input
+                                        type="date"
+                                        className="input"
+                                        value={bulkFromDate}
+                                        max={bulkTillDate || todayStr}
+                                        onChange={e => {
+                                            setBulkFromDate(e.target.value)
+                                            fetchBulkReceipts(e.target.value, bulkTillDate)
+                                        }}
+                                    />
+                                </div>
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: 'var(--text-muted)', marginBottom: '4px' }}>
+                                        Till Date (Calendar) *
+                                    </label>
+                                    <input
+                                        type="date"
+                                        className="input"
+                                        value={bulkTillDate}
+                                        max={todayStr}
+                                        onChange={e => {
+                                            setBulkTillDate(e.target.value)
+                                            fetchBulkReceipts(bulkFromDate, e.target.value)
+                                        }}
+                                    />
+                                </div>
+                                <div style={{ display: 'flex', gap: '8px' }}>
+                                    {bulkFromDate && (
+                                        <button
+                                            type="button"
+                                            className="btn btn-secondary btn-sm"
+                                            onClick={() => {
+                                                setBulkFromDate('')
+                                                fetchBulkReceipts('', bulkTillDate)
+                                            }}
+                                        >
+                                            All Till Date
+                                        </button>
+                                    )}
+                                    <button
+                                        type="button"
+                                        className="btn btn-primary"
+                                        disabled={bulkLoading || bulkReceipts.length === 0}
+                                        onClick={handlePrintAllBulkReceipts}
+                                        style={{ flex: 1, background: 'linear-gradient(135deg, #10b981, #059669)', fontWeight: '800' }}
+                                    >
+                                        🖨️ Download / Print All ({bulkReceipts.length})
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Summary */}
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: 'rgba(99,102,241,0.08)', borderRadius: '10px', border: '1px solid rgba(99,102,241,0.2)', fontSize: '13px', fontWeight: '700' }}>
+                                <span>📄 Receipts Found: <strong style={{ color: '#818cf8' }}>{bulkReceipts.length}</strong></span>
+                                <span>💰 Total Amount: <strong style={{ color: '#10b981' }}>{formatCurrency(bulkReceipts.reduce((s, r) => s + Number(r.amount || 0), 0))}</strong></span>
+                            </div>
+
+                            {/* Preview Table */}
+                            {bulkLoading ? (
+                                <div style={{ padding: '32px', textAlign: 'center', color: 'var(--text-muted)' }}>Loading fee receipts...</div>
+                            ) : bulkReceipts.length === 0 ? (
+                                <div style={{ padding: '32px', textAlign: 'center', color: 'var(--text-muted)', border: '1px dashed var(--border)', borderRadius: '12px' }}>
+                                    No fee receipts generated up to {bulkTillDate}.
+                                </div>
+                            ) : (
+                                <div className="table-container" style={{ maxHeight: '340px', overflowY: 'auto', border: '1px solid var(--border)', borderRadius: '10px' }}>
+                                    <table>
+                                        <thead>
+                                            <tr>
+                                                <th>Receipt No</th>
+                                                <th>Date</th>
+                                                <th>Student</th>
+                                                <th>Class</th>
+                                                <th>Mode</th>
+                                                <th>Amount</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {bulkReceipts.map((r: any) => (
+                                                <tr key={r.id}>
+                                                    <td style={{ fontFamily: 'monospace', fontWeight: '700', color: '#818cf8' }}>{r.receiptNo || '—'}</td>
+                                                    <td style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{formatDate(r.createdAt)}</td>
+                                                    <td style={{ fontWeight: '600' }}>{r.student?.fullName || r.studentName}</td>
+                                                    <td style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{r.student?.course?.name || r.studentCourse || '—'}</td>
+                                                    <td style={{ fontSize: '12px' }}>{r.mode}</td>
+                                                    <td style={{ fontWeight: '700', color: '#10b981' }}>{formatCurrency(r.amount)}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
                         </div>
                     </div>
                 </div>

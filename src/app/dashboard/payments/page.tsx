@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { downloadCSV, downloadExcel, generateAndPrintPDF } from '@/lib/reportExport'
 import DateRangeBar, { localDay, presetRange, prettyDay } from '@/components/accounts/DateRangeBar'
+import { openReceiptsPrintWindow, PrintableReceiptItem } from '@/lib/feeReceiptUtils'
 
 interface Payment {
     id: string
@@ -223,6 +224,32 @@ export default function PaymentsPage() {
 
     const selectedStudent = students.find(s => s.id === feeForm.studentId)
 
+    const toPrintableReceipt = (p: any): PrintableReceiptItem => ({
+        receipt: {
+            id: p.id,
+            receiptNo: p.receiptNo,
+            amount: p.amount,
+            mode: p.mode,
+            notes: p.notes,
+            createdAt: p.createdAt,
+        },
+        student: {
+            fullName: p.student?.fullName || p.studentName || 'Student',
+            scholarNo: p.student?.scholarNo,
+            studentId: p.student?.studentId,
+            fatherName: p.student?.fatherName,
+            courseName: p.student?.course?.name || p.studentCourse || '—',
+            phone: p.student?.phone,
+            parentPhone: p.student?.parentPhone,
+        },
+        installmentLabel: p.fee?.notes || p.notes || 'School Tuition / Fee Deposit',
+    })
+
+    const handlePrintAllFeeReceipts = () => {
+        const items = [...fPayments].reverse().map(toPrintableReceipt)
+        openReceiptsPrintWindow(items, tenant)
+    }
+
     return (
         <div>
             <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
@@ -281,6 +308,11 @@ export default function PaymentsPage() {
                 </div>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
                     <input id="payments-search" className="input" placeholder="🔍 Search..." value={search} onChange={e => setSearch(e.target.value)} style={{ width: '200px', padding: '8px 12px' }} />
+                    {tab === 'fee' && fPayments.length > 0 && (
+                        <button onClick={handlePrintAllFeeReceipts} className="btn btn-primary btn-sm" style={{ background: 'linear-gradient(135deg, #6366f1, #4f46e5)' }}>
+                            🧾 Print All Receipts ({fPayments.length})
+                        </button>
+                    )}
                     <button onClick={handleCSV} className="btn btn-secondary btn-sm">⬇️ CSV</button>
                     <button onClick={handleExcel} className="btn btn-secondary btn-sm">📗 Excel</button>
                     <button onClick={handlePDF} className="btn btn-secondary btn-sm">🖨️ PDF</button>
@@ -315,6 +347,7 @@ export default function PaymentsPage() {
                                             <td className="num cr">+{formatCurrency(p.amount)}</td>
                                             <td>
                                                 <div style={{ display: 'flex', gap: '6px' }}>
+                                                    <button onClick={() => openReceiptsPrintWindow([toPrintableReceipt(p)], tenant)} className="btn btn-secondary btn-sm" title="Print Receipt (Office + Parent Copy)">🧾</button>
                                                     <button onClick={() => openFee(p)} className="btn btn-secondary btn-sm" title="Edit">✏️</button>
                                                     <button onClick={() => deleteFee(p.id)} className="btn btn-secondary btn-sm" style={{ color: '#ef4444' }} title="Delete">🗑️</button>
                                                 </div>
