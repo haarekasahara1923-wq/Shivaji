@@ -30,6 +30,7 @@ interface Student {
     examResults?: any[]
     courseSubjects?: string[]
     scholarNo?: string
+    rfidUid?: string
     caste?: string
     dobInWords?: string
     medium?: string
@@ -2180,6 +2181,7 @@ export default function StudentsPage() {
                             {isEditing ? (
                                 <form onSubmit={handleUpdate} className="grid-cols-2" style={{ gap: '16px' }}>
                                     <div><label className="label">Scholar No.</label><input className="input" value={editForm.scholarNo || ''} onChange={e => setEditForm({...editForm, scholarNo: e.target.value})} /></div>
+                                    <div><label className="label">RFID (UID)</label><input className="input" placeholder="Enter RFID / UID" value={editForm.rfidUid || ''} onChange={e => setEditForm({...editForm, rfidUid: e.target.value})} /></div>
                                     <div><label className="label">Full Name</label><input className="input" value={editForm.fullName || ''} onChange={e => setEditForm({...editForm, fullName: e.target.value})} /></div>
                                     <div><label className="label">Phone</label><input className="input" value={editForm.phone || ''} onChange={e => setEditForm({...editForm, phone: e.target.value})} /></div>
                                     <div><label className="label">Parent Phone</label><input className="input" value={editForm.parentPhone || ''} onChange={e => setEditForm({...editForm, parentPhone: e.target.value})} /></div>
@@ -2536,6 +2538,7 @@ export default function StudentsPage() {
                                     <div className="grid-cols-2">
                                         {[
                                             ['🏷️ Scholar No.', selectedStudent.scholarNo || 'N/A'],
+                                            ['📡 RFID (UID)', selectedStudent.rfidUid || 'N/A'],
                                             ['📱 Phone', selectedStudent.phone],
                                             ['👨 Father', selectedStudent.fatherName || 'N/A'],
                                             ['📧 Email', selectedStudent.email || 'N/A'],

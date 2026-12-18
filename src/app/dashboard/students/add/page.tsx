@@ -78,7 +78,7 @@ export default function AddStudentPage() {
     const [isCheckingScholar, setIsCheckingScholar] = useState(false)
 
     const [form, setForm] = useState({
-        scholarNo: '', fullName: '', fatherName: '', motherName: '', phone: '', parentPhone: '',
+        scholarNo: '', rfidUid: '', fullName: '', fatherName: '', motherName: '', phone: '', parentPhone: '',
         email: '', address: '', gender: 'MALE', dob: '', dobInWords: '', caste: 'General', medium: 'Hindi',
         courseId: '', batchId: '',
         admissionDate: new Date().toISOString().split('T')[0],
@@ -410,6 +410,14 @@ export default function AddStudentPage() {
                                     ⚠️ {scholarDuplicateError}
                                 </div>
                             )}
+                        </Field>
+                        <Field label="RFID (UID)">
+                            <input
+                                className="input"
+                                placeholder="Tap/Enter RFID UID"
+                                value={form.rfidUid}
+                                onChange={e => setForm({ ...form, rfidUid: e.target.value })}
+                            />
                         </Field>
                         <Field label="Full Name *">
                             <input className="input" placeholder="Arjun Sharma" value={form.fullName} onChange={e => setForm({ ...form, fullName: e.target.value })} required />

@@ -37,6 +37,7 @@ export async function GET(req: NextRequest) {
                 { phone: { contains: search } },
                 { studentId: { contains: search, mode: 'insensitive' } },
                 { scholarNo: { contains: search, mode: 'insensitive' } },
+                { rfidUid: { contains: search, mode: 'insensitive' } },
             ]
         }
 
@@ -116,7 +117,7 @@ export async function POST(req: NextRequest) {
         const { 
             fullName, phone, courseId, batchId, fatherName, motherName, parentPhone, email, address, gender, dob, 
             admissionDate, feePlan, totalFee, previousDueFee, notes, aadhaarNo, penId, aparId, samagraId,
-            scholarNo, caste, dobInWords, medium, firstAdmissionClass, firstAdmissionDate, scholarshipScheme, 
+            scholarNo, rfidUid, caste, dobInWords, medium, firstAdmissionClass, firstAdmissionDate, scholarshipScheme, 
             bankName, bankAccountNo, ifsc, subjectGroup, photo,
             aadhaarFront, aadhaarBack, samagraIdDoc, aparIdDoc, penIdDoc, bankPassbook
         } = body
@@ -216,6 +217,7 @@ export async function POST(req: NextRequest) {
                 aparId: cleanGovtId(aparId),
                 samagraId: cleanGovtId(samagraId),
                 scholarNo: trimmedScholarNo,
+                rfidUid: rfidUid ? String(rfidUid).trim() : '',
                 caste: caste || '',
                 dobInWords: dobInWords || (dob ? convertDateToWords(dob) : ''),
                 medium: medium || '',
@@ -270,7 +272,7 @@ export async function PATCH(req: NextRequest) {
         const body = await req.json()
         const { 
             id, fullName, phone, courseId, batchId, status, fatherName, motherName, parentPhone, email, 
-            totalFee, previousDueFee, admissionDate, notes, scholarNo, dob, dobInWords, gender, caste, medium, 
+            totalFee, previousDueFee, admissionDate, notes, scholarNo, rfidUid, dob, dobInWords, gender, caste, medium, 
             aadhaarNo, samagraId, penId, aparId, bankName, bankAccountNo, ifsc, subjectGroup, photo,
             aadhaarFront, aadhaarBack, samagraIdDoc, aparIdDoc, penIdDoc, bankPassbook, scholarshipScheme
         } = body
@@ -340,6 +342,7 @@ export async function PATCH(req: NextRequest) {
                 admissionDate: admissionDate ? new Date(admissionDate) : undefined,
                 notes,
                 scholarNo: scholarNo !== undefined ? (scholarNo ? String(scholarNo).trim() : '') : undefined,
+                rfidUid: rfidUid !== undefined ? (rfidUid ? String(rfidUid).trim() : '') : undefined,
                 dob: dob ? new Date(dob) : undefined,
                 dobInWords: dobInWords !== undefined 
                     ? (dobInWords ? String(dobInWords).trim() : '') 

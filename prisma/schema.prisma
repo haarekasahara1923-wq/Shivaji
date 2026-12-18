@@ -346,6 +346,7 @@ model Student {
   status              StudentStatus @default(ACTIVE)
   notes               String?
   scholarNo           String?
+  rfidUid             String?
   caste               String?
   dobInWords          String?
   medium              String?
