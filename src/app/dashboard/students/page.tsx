@@ -1738,6 +1738,7 @@ export default function StudentsPage() {
                                         <th onClick={() => handleHeaderSort('scholarNo')} style={{ cursor: 'pointer', userSelect: 'none' }} title="Click to sort by Scholar No">
                                             Scholar No. {sortField === 'scholarNo' ? (sortOrder === 'asc' ? '▲' : '▼') : '↕'}
                                         </th>
+                                        <th>RFID (UID)</th>
                                         <th onClick={() => handleHeaderSort('fullName')} style={{ cursor: 'pointer', userSelect: 'none' }} title="Click to sort by Student Name">
                                             Student {sortField === 'fullName' ? (sortOrder === 'asc' ? '▲' : '▼') : '↕'}
                                         </th>
@@ -1763,6 +1764,9 @@ export default function StudentsPage() {
                                                 <td style={{ color: 'var(--text-muted)', fontSize: '12px' }}>{idx + 1}</td>
                                                 <td>
                                                     <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-primary)' }}>{s.scholarNo || '-'}</span>
+                                                </td>
+                                                <td>
+                                                    <span style={{ fontSize: '12px', fontWeight: '600', color: s.rfidUid ? '#38bdf8' : 'var(--text-muted)', fontFamily: 'monospace' }}>{s.rfidUid || '-'}</span>
                                                 </td>
                                                 <td>
                                                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -2037,6 +2041,7 @@ export default function StudentsPage() {
                                     <th onClick={() => handleHeaderSort('scholarNo')} style={{ cursor: 'pointer', userSelect: 'none' }} title="Click to sort by Scholar No">
                                         Scholar No. {sortField === 'scholarNo' ? (sortOrder === 'asc' ? '▲' : '▼') : '↕'}
                                     </th>
+                                    <th>RFID (UID)</th>
                                     <th onClick={() => handleHeaderSort('fullName')} style={{ cursor: 'pointer', userSelect: 'none' }} title="Click to sort by Student Name">
                                         Student {sortField === 'fullName' ? (sortOrder === 'asc' ? '▲' : '▼') : '↕'}
                                     </th>
@@ -2062,6 +2067,11 @@ export default function StudentsPage() {
                                             <td>
                                                 <div style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-primary)' }}>
                                                     {s.scholarNo || '-'}
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <div style={{ fontSize: '12px', fontWeight: '600', color: s.rfidUid ? '#38bdf8' : 'var(--text-muted)', fontFamily: 'monospace' }}>
+                                                    {s.rfidUid || '-'}
                                                 </div>
                                             </td>
                                             <td>
