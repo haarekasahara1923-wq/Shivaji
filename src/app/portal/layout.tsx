@@ -71,6 +71,7 @@ function PortalShell({ children }: { children: React.ReactNode }) {
       { href: '/portal/parent/fees', icon: '💳', label: 'Fees' },
       { href: '/portal/parent/homework', icon: '📚', label: 'Homework' },
       { href: '/portal/parent/exams', icon: '📑', label: 'Marks' },
+      { href: '/portal/parent/marksheets', icon: '📜', label: 'Marksheets' },
       { href: '/portal/parent/children', icon: '👶', label: 'Children' },
       { href: '/portal/parent/notices', icon: '📢', label: 'Notices' },
     ],
