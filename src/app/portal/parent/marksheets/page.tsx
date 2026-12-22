@@ -119,6 +119,7 @@ export default function ParentMarksheetsPage() {
                       summary: ms.summaryData,
                       promotedToClass: ms.promotedToClass || '',
                       reopenDate: ms.reopenDate || '',
+                      marksheetDate: ms.marksheetDate || '',
                     })
                   }
                   style={{

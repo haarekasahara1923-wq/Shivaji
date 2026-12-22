@@ -30,6 +30,7 @@ const navItems = [
             { href: '/dashboard/marksheets', icon: '📜', label: 'Marksheets' },
             { href: '/dashboard/admit-cards', icon: '🎫', label: 'Admit Cards' },
             { href: '/dashboard/exam-timetable', icon: '📅', label: 'Exam Time Table' },
+            { href: '/dashboard/session-backup', icon: '💾', label: 'Session Backup' },
             { href: '/dashboard/ai-tools', icon: '🤖', label: 'AI Tools' },
         ]
     },

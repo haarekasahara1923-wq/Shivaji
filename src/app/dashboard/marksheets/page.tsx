@@ -29,7 +29,7 @@ export default function MarksheetsPage() {
   const { token, tenant } = useAuth()
   const [courses, setCourses] = useState<any[]>([])
   const [selectedCourseId, setSelectedCourseId] = useState('')
-  const [session, setSession] = useState('2025-26')
+  const [session, setSession] = useState('2026-27')
   const [students, setStudents] = useState<any[]>([])
   const [marksheets, setMarksheets] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
@@ -50,6 +50,7 @@ export default function MarksheetsPage() {
   const [customRemarks, setCustomRemarks] = useState({ q: '', hy: '', a: '' })
   const [promotedToClass, setPromotedToClass] = useState('')
   const [reopenDate, setReopenDate] = useState('1st April')
+  const [marksheetDate, setMarksheetDate] = useState(() => new Date().toLocaleDateString('en-CA'))
   const [saving, setSaving] = useState(false)
 
   const headers = { Authorization: `Bearer ${token}` }
@@ -178,6 +179,7 @@ export default function MarksheetsPage() {
     })
     setPromotedToClass(existing?.promotedToClass ?? getNextPromotedClass(className))
     setReopenDate(existing?.reopenDate || '1st April')
+    setMarksheetDate(existing?.marksheetDate || new Date().toLocaleDateString('en-CA'))
   }
 
   const liveSummary = useMemo(
@@ -232,6 +234,7 @@ export default function MarksheetsPage() {
     summary: liveSummary,
     promotedToClass,
     reopenDate,
+    marksheetDate,
   })
 
   const handleSaveMarksheet = async () => {
@@ -248,6 +251,7 @@ export default function MarksheetsPage() {
           session,
           templateGroup,
           rollNo,
+          marksheetDate,
           academicMarks: academicMarks.filter(m => m.subject.trim() !== ''),
           coScholasticGrades,
           summaryData: liveSummary,
@@ -364,9 +368,9 @@ export default function MarksheetsPage() {
         <div>
           <label className="label">Academic Session</label>
           <select className="input" value={session} onChange={e => setSession(e.target.value)}>
+            <option value="2026-27">2026-27 (Present)</option>
+            <option value="2027-28">2027-28</option>
             <option value="2025-26">2025-26</option>
-            <option value="2026-27">2026-27</option>
-            <option value="2024-25">2024-25</option>
           </select>
         </div>
 
@@ -544,6 +548,7 @@ export default function MarksheetsPage() {
                                     summary: ms.summaryData,
                                     promotedToClass: ms.promotedToClass || '',
                                     reopenDate: ms.reopenDate || '',
+                                    marksheetDate: ms.marksheetDate || '',
                                   })
                                 }
                                 className="btn btn-secondary btn-sm"
@@ -566,6 +571,7 @@ export default function MarksheetsPage() {
                                     summary: ms.summaryData,
                                     promotedToClass: ms.promotedToClass || '',
                                     reopenDate: ms.reopenDate || '',
+                                    marksheetDate: ms.marksheetDate || '',
                                   })
                                 }
                                 className="btn btn-secondary btn-sm"
@@ -840,6 +846,10 @@ export default function MarksheetsPage() {
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginTop: '12px' }}>
+                  <div>
+                    <label className="label">Date of Marksheet (Manual)</label>
+                    <input type="date" className="input" value={marksheetDate} onChange={e => setMarksheetDate(e.target.value)} />
+                  </div>
                   <div>
                     <label className="label">Promoted to Class</label>
                     <input className="input" value={promotedToClass} onChange={e => setPromotedToClass(e.target.value)} placeholder="e.g. 3rd" />

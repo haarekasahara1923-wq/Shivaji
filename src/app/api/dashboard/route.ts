@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 export const dynamic = 'force-dynamic'
 import { requireAuth } from '@/app/api/middleware'
 import { prisma } from '@/lib/prisma'
+import { ensureAnnualRolloverIfDue } from '@/lib/sessionRollover'
 
 export async function GET(req: NextRequest) {
     const { error, user } = requireAuth(req)
@@ -12,6 +13,7 @@ export async function GET(req: NextRequest) {
     const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1)
     
     try {
+        await ensureAnnualRolloverIfDue(tenantId)
         const [
             allStudents,
             totalStudents,

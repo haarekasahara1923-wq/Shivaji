@@ -263,6 +263,7 @@ export interface MarksheetPrintPayload {
   summary: MarksheetSummaryData
   promotedToClass: string
   reopenDate: string
+  marksheetDate?: string
 }
 
 export function generateMarksheetHTML(data: MarksheetPrintPayload): string {
@@ -279,6 +280,7 @@ export function generateMarksheetHTML(data: MarksheetPrintPayload): string {
     summary,
     promotedToClass,
     reopenDate,
+    marksheetDate,
   } = data
 
   const schoolName = tenant?.name || 'School Name'
@@ -604,6 +606,7 @@ body{font-family:'Inter',Arial,sans-serif;background:#e2e8f0;padding:16px;color:
     <div class="congrats">Congratulation!</div>
     <div class="promo-row">
       <div>Promoted to class: <span style="text-decoration:underline;font-weight:800;">${promotedToClass || '________'}</span></div>
+      <div>Date of Marksheet: <span style="text-decoration:underline;font-weight:800;">${marksheetDate ? formatShortDob(marksheetDate) : '________'}</span></div>
       <div>School Will Reopen on: <span style="text-decoration:underline;font-weight:800;">${reopenDate || '________'}</span></div>
     </div>
     <div class="sig-row">
@@ -641,7 +644,7 @@ export function openMarksheetPrintWindow(data: MarksheetPrintPayload) {
 export async function downloadMarksheetDOCX(data: MarksheetPrintPayload) {
   const { Document, Packer, Paragraph, Table, TableRow, TableCell, TextRun, WidthType, AlignmentType } = await import('docx')
 
-  const { tenant, student, courseName, batchName, session, templateGroup, rollNo, academicMarks, coScholasticGrades, summary, promotedToClass, reopenDate } = data
+  const { tenant, student, courseName, batchName, session, templateGroup, rollNo, academicMarks, coScholasticGrades, summary, promotedToClass, reopenDate, marksheetDate } = data
   const schoolName = tenant?.name || 'School Name'
   const schoolAddress = tenant?.address || ''
   const sectionLabel = batchName ? batchName.replace(/^.*section\s*/i, '').replace(/^.*-\s*/, '').trim() || 'A' : 'A'
@@ -738,7 +741,7 @@ export async function downloadMarksheetDOCX(data: MarksheetPrintPayload) {
           }),
           new Paragraph({ text: '' }),
           new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'Congratulation!', bold: true, size: 22 })] }),
-          new Paragraph({ children: [new TextRun({ text: `Promoted to class: ${promotedToClass || '________'}        School Will Reopen on: ${reopenDate || '________'}`, bold: true, size: 20 })] }),
+          new Paragraph({ children: [new TextRun({ text: `Promoted to class: ${promotedToClass || '________'}    |    Date of Marksheet: ${marksheetDate ? formatShortDob(marksheetDate) : '________'}    |    School Will Reopen on: ${reopenDate || '________'}`, bold: true, size: 20 })] }),
         ],
       },
     ],

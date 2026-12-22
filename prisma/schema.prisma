@@ -89,6 +89,7 @@ model Tenant {
   // School Accounts / Ledger
   ledgerOpeningBalance Float     @default(0)
   ledgerOpeningDate    DateTime?
+  currentSession       String    @default("2026-27")
 
   affiliateOrders GyankoshOrder[]       @relation("TenantAffiliateOrders")
   withdrawals     AffiliateWithdrawal[]
@@ -110,6 +111,7 @@ model Tenant {
   admitCardEvents      AdmitCardEvent[]
   admitCards           AdmitCard[]
   marksheets           Marksheet[]
+  sessionBackups       SessionBackup[]
 }
 
 model Affiliate {
@@ -1203,9 +1205,10 @@ model Marksheet {
   studentId           String
   courseId            String
   batchId             String?
-  session             String    @default("2025-26")
+  session             String    @default("2026-27")
   templateGroup       String    // PRE_PRIMARY | PRIMARY | MIDDLE
   rollNo              String?
+  marksheetDate       String?
   academicMarks       Json
   coScholasticGrades  Json
   summaryData         Json?
@@ -1224,5 +1227,24 @@ model Marksheet {
   @@unique([tenantId, studentId, session])
   @@index([tenantId])
   @@index([tenantId, courseId])
+}
+
+model SessionBackup {
+  id            String   @id @default(cuid())
+  tenantId      String
+  session       String
+  cutoffDate    DateTime
+  totalStudents Int      @default(0)
+  promotedCount Int      @default(0)
+  passedOutCount Int     @default(0)
+  backupData    Json
+  createdBy     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  tenant        Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, session])
+  @@index([tenantId])
 }
 
